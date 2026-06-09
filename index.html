@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jardin de particules 🌌</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #05060a; font-family: -apple-system, "Segoe UI", system-ui, sans-serif; }
+  #stage { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+
+  #panel {
+    position: fixed; top: 16px; left: 16px; z-index: 10;
+    background: rgba(15, 17, 28, 0.72);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 16px; padding: 16px 18px;
+    color: #e8eaf2; width: 244px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+    transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .35s;
+    user-select: none;
+  }
+  #panel.hidden { transform: translateX(-118%); opacity: 0; }
+  #panel h1 { font-size: 15px; font-weight: 650; letter-spacing: .2px; margin-bottom: 2px; }
+  #panel .sub { font-size: 11px; color: #8b90a8; margin-bottom: 14px; line-height: 1.4; }
+
+  .group { margin-bottom: 14px; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: #9aa0bd; margin-bottom: 7px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    flex: 1 1 auto; text-align: center; min-width: 56px;
+    font-size: 12px; padding: 7px 8px; border-radius: 9px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: #cfd3e6; cursor: pointer; transition: all .18s;
+  }
+  .chip:hover { background: rgba(255,255,255,0.11); }
+  .chip.active { background: #fff; color: #11121c; border-color: #fff; font-weight: 600; }
+
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row .val { font-size: 11px; color: #8b90a8; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 4px; border-radius: 4px;
+    background: rgba(255,255,255,0.16); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%;
+    background: #fff; cursor: pointer; box-shadow: 0 0 0 4px rgba(255,255,255,0.12); }
+
+  .actions { display: flex; gap: 8px; margin-top: 4px; }
+  .btn { flex: 1; font-size: 12px; padding: 8px; border-radius: 9px; cursor: pointer;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); color: #e8eaf2; transition: all .18s; }
+  .btn:hover { background: rgba(255,255,255,0.13); }
+
+  #toggle {
+    position: fixed; top: 16px; left: 16px; z-index: 11;
+    width: 40px; height: 40px; border-radius: 12px; cursor: pointer;
+    background: rgba(15,17,28,0.72); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.10); color: #e8eaf2;
+    font-size: 18px; display: none; align-items: center; justify-content: center;
+  }
+  #toggle.show { display: flex; }
+
+  #hint {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 9;
+    color: #6f7494; font-size: 12px; letter-spacing: .3px;
+    background: rgba(15,17,28,0.55); padding: 7px 14px; border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.07);
+    transition: opacity .6s; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <button id="toggle" title="Afficher les réglages">⚙</button>
+
+  <div id="panel">
+    <h1>🌌 Jardin de particules</h1>
+    <div class="sub">Bougez la souris. Cliquez pour faire jaillir. Tout est vivant.</div>
+
+    <div class="group">
+      <div class="label">Mode</div>
+      <div class="chips" id="modes">
+        <div class="chip active" data-mode="galaxie">✨ Galaxie</div>
+        <div class="chip" data-mode="feu">🔥 Feu</div>
+        <div class="chip" data-mode="eau">💧 Eau</div>
+        <div class="chip" data-mode="neon">🌈 Néon</div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="label">Gravité</div>
+      <div class="row">
+        <input type="range" id="gravity" min="-0.15" max="0.35" step="0.01" value="0">
+        <span class="val" id="gravityVal">0.00</span>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="label">Attraction au curseur</div>
+      <div class="row">
+        <input type="range" id="pull" min="0" max="1.4" step="0.05" value="0.55">
+        <span class="val" id="pullVal">0.55</span>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="label">Traînée</div>
+      <div class="row">
+        <input type="range" id="trail" min="0.02" max="0.45" step="0.01" value="0.12">
+        <span class="val" id="trailVal">0.12</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="burst">💥 Explosion</button>
+      <button class="btn" id="clear">🧹 Effacer</button>
+    </div>
+    <div class="actions" style="margin-top:8px">
+      <button class="btn" id="hide">⤺ Masquer le panneau</button>
+    </div>
+  </div>
+
+  <div id="hint">Bougez la souris &nbsp;·&nbsp; cliquez pour faire jaillir &nbsp;·&nbsp; <b>H</b> masque le panneau</div>
+
+<script>
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = canvas.width = Math.floor(innerWidth * DPR);
+  H = canvas.height = Math.floor(innerHeight * DPR);
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+}
+resize();
+addEventListener('resize', resize);
+
+// ---- State ----
+const state = {
+  mode: 'galaxie',
+  gravity: 0,
+  pull: 0.55,
+  trail: 0.12,
+};
+
+const palettes = {
+  galaxie: ['#a78bfa','#7dd3fc','#f0abfc','#c4b5fd','#ffffff'],
+  feu:     ['#fde047','#fb923c','#ef4444','#f97316','#fffbeb'],
+  eau:     ['#67e8f9','#38bdf8','#22d3ee','#a5f3fc','#e0f2fe'],
+  neon:    ['#f472b6','#34d399','#60a5fa','#facc15','#fb7185'],
+};
+
+const mouse = { x: W/2, y: H/2, px: W/2, py: H/2, down: false, active: false };
+const particles = [];
+const MAX = 1400;
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+
+function spawn(x, y, n, speed) {
+  const pal = palettes[state.mode];
+  for (let i = 0; i < n; i++) {
+    if (particles.length >= MAX) particles.shift();
+    const a = Math.random() * Math.PI * 2;
+    const s = rand(0.2, 1) * speed * DPR;
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * s,
+      vy: Math.sin(a) * s,
+      life: 1,
+      decay: rand(0.004, 0.012),
+      size: rand(1.4, 4.2) * DPR,
+      color: pick(pal),
+    });
+  }
+}
+
+function step() {
+  const g = state.gravity * DPR;
+  const pull = state.pull;
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    // attraction vers le curseur
+    if (mouse.active && pull > 0) {
+      const dx = mouse.x - p.x, dy = mouse.y - p.y;
+      const d2 = dx*dx + dy*dy + 1200;
+      const f = (pull * 90 * DPR) / d2;
+      p.vx += dx * f;
+      p.vy += dy * f;
+    }
+    p.vy += g;
+    p.vx *= 0.975;
+    p.vy *= 0.975;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= p.decay;
+
+    // rebond doux sur les bords
+    if (p.x < 0) { p.x = 0; p.vx *= -0.6; }
+    else if (p.x > W) { p.x = W; p.vx *= -0.6; }
+    if (p.y < 0) { p.y = 0; p.vy *= -0.6; }
+    else if (p.y > H) { p.y = H; p.vy *= -0.6; }
+
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function draw() {
+  // fondu (traînée)
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = `rgba(5,6,10,${state.trail})`;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * (0.4 + p.life * 0.6), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function loop() {
+  // émission continue le long du déplacement de la souris
+  if (mouse.active) {
+    const dx = mouse.x - mouse.px, dy = mouse.y - mouse.py;
+    const dist = Math.hypot(dx, dy);
+    const count = Math.min(6, 1 + (dist / (8 * DPR)) | 0);
+    spawn(mouse.x, mouse.y, count, mouse.down ? 5 : 2.2);
+  }
+  mouse.px = mouse.x; mouse.py = mouse.y;
+  step();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+
+// ---- Entrées ----
+function setPos(e) {
+  const t = e.touches ? e.touches[0] : e;
+  mouse.x = t.clientX * DPR;
+  mouse.y = t.clientY * DPR;
+  mouse.active = true;
+}
+canvas.addEventListener('mousemove', setPos);
+canvas.addEventListener('mousedown', e => { mouse.down = true; setPos(e); spawn(mouse.x, mouse.y, 60, 7); });
+addEventListener('mouseup', () => mouse.down = false);
+canvas.addEventListener('mouseleave', () => mouse.active = false);
+canvas.addEventListener('touchstart', e => { mouse.down = true; setPos(e); spawn(mouse.x, mouse.y, 60, 7); }, {passive:true});
+canvas.addEventListener('touchmove', e => { setPos(e); }, {passive:true});
+addEventListener('touchend', () => { mouse.down = false; mouse.active = false; });
+
+// ---- Panneau ----
+const panel = document.getElementById('panel');
+const toggle = document.getElementById('toggle');
+function showPanel(show) {
+  panel.classList.toggle('hidden', !show);
+  toggle.classList.toggle('show', !show);
+}
+document.getElementById('hide').onclick = () => showPanel(false);
+toggle.onclick = () => showPanel(true);
+
+document.getElementById('modes').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  document.querySelectorAll('#modes .chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  state.mode = chip.dataset.mode;
+});
+
+function bindSlider(id, key) {
+  const el = document.getElementById(id);
+  const val = document.getElementById(id + 'Val');
+  const upd = () => { state[key] = parseFloat(el.value); val.textContent = parseFloat(el.value).toFixed(2); };
+  el.addEventListener('input', upd); upd();
+}
+bindSlider('gravity', 'gravity');
+bindSlider('pull', 'pull');
+bindSlider('trail', 'trail');
+
+document.getElementById('burst').onclick = () => spawn(mouse.x || W/2, mouse.y || H/2, 220, 11);
+document.getElementById('clear').onclick = () => { particles.length = 0; ctx.clearRect(0,0,W,H); };
+
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'h') showPanel(panel.classList.contains('hidden'));
+  else if (k === ' ') { e.preventDefault(); spawn(mouse.x || W/2, mouse.y || H/2, 220, 11); }
+  else if (k === 'c') { particles.length = 0; }
+});
+
+// estompe l'indice après quelques secondes
+setTimeout(() => { document.getElementById('hint').style.opacity = '0'; }, 6000);
+</script>
+</body>
+</html>
